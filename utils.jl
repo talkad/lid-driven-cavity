@@ -1,7 +1,7 @@
 module utils
 
     using SparseArrays, LinearAlgebra, SuiteSparse
-    export build_operators, ib_operators
+    export build_operators, ib_operators, circular_orbit_velocity, move_cylinder!
 
     struct Operators
         Dx_u::SparseMatrixCSC{Float64, Int}
@@ -141,5 +141,24 @@ module utils
         return  Iu, Ru, Iv, Rv
     end
 
- 
+    # Instantaneous velocity of a point orbiting on a circle of radius
+    # `orbit_radius` at angular speed `omega`, starting angle `phase0`, at time t.
+    function circular_orbit_velocity(orbit_radius, omega, phase0, t)
+        theta = omega * t + phase0
+        vx = -orbit_radius * omega * sin(theta)
+        vy =  orbit_radius * omega * cos(theta)
+        return vx, vy
+    end
+
+    # Translates `cylinder_lagrangian` in place (rigid body, no spin) by the
+    # velocity `(vx, vy)` over a step `dt`. Call once per time step with the
+    # velocity from `circular_orbit_velocity` (or any other velocity vector) to
+    # advance the cylinder; `(vx, vy)` also doubles as the rigid-body velocity
+    # (u_body, v_body) for the immersed-boundary no-slip condition.
+    function move_cylinder!(cylinder_lagrangian, vx, vy, dt)
+        cylinder_lagrangian.X .+= vx * dt
+        cylinder_lagrangian.Y .+= vy * dt
+        return nothing
+    end
+
 end

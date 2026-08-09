@@ -39,13 +39,16 @@ function main()
     total_time = 40.0
     plot_every = 5
 
-    cylinder_obj = (2, 2, 0.5)  # (x_center, y_center, radius)
+    cylinder_obj = (4, 2, 0.5)  # (x_center, y_center, radius)
 
-    println("Reynolds number: ", 2 * cylinder_obj[3] * U_max / nu)
-    
+    println("Reynolds number: ", 2 * U_max / nu)
+
     horizontal_velocity = horizontal_velocity_profile(Ny, U_max)
     grid, u, v, p, u_star, v_star, cylinder_lagrangian = initial_condition(Nx, Ny, horizontal_velocity, cylinder_obj; domain_size=(Lx, Ly))
     dt = calculate_stable_dt(u, v, grid; CFL=0.25)
+
+    orbit_radius = 1.0
+    omega        = 2π / 5.0
 
     # Define common operators
     n_u = Ny * (Nx + 1)
@@ -56,10 +59,6 @@ function main()
     A_v = sparse(I, n_v, n_v) - (2dt / 3) * nu * ops.L_v
     A_u = lu(A_u)
     A_v = lu(A_v)
-
-    # Interpolation and spreading operators for the immersed boundary
-    Iu, Ru, Iv, Rv = ib_operators(cylinder_lagrangian, grid)
-    ib_schur = ib_setup(ops, Iu, Ru, Iv, Rv)
 
     # Time-stepping loop
     t    = 0.0
@@ -73,9 +72,14 @@ function main()
 
     while t < total_time
 
+        vx, vy = circular_orbit_velocity(orbit_radius, omega, 0, t)
+        move_cylinder!(cylinder_lagrangian, vx, vy, dt)
+        Iu, Ru, Iv, Rv = ib_operators(cylinder_lagrangian, grid)
+        ib_schur = ib_setup(ops, Iu, Ru, Iv, Rv)
+
         if step == 0
-            u_star, v_star = first_order.intermediate_velocity(u, v, p, ops, Nx, Ny, dt, 
-                                                                sparse(I, n_u, n_u) - dt * nu * ops.L_u, 
+            u_star, v_star = first_order.intermediate_velocity(u, v, p, ops, Nx, Ny, dt,
+                                                                sparse(I, n_u, n_u) - dt * nu * ops.L_u,
                                                                 sparse(I, n_v, n_v) - dt * nu * ops.L_v)  # Lagrangian forces at t=0 are zero
         else
             u_star, v_star = bdf2.intermediate_velocity(u, u_prev, v, v_prev, p, ops, Nx, Ny, dt, A_u, A_v, F, Ru, Rv)
@@ -88,7 +92,7 @@ function main()
         # Debug
         print(maximum(u[2:40, 2:40]), "  ", maximum(v[2:40, 2:40]), "  ", maximum(p), "\n")
 
-        u, v, delta_p, delta_Fx, delta_Fy = simple.simple_step(ib_schur, ops, Iu, Ru, Iv, Rv, u_star, v_star, dt; u_body=0, v_body=0, verbose=false)
+        u, v, delta_p, delta_Fx, delta_Fy = simple.simple_step(ib_schur, ops, Iu, Ru, Iv, Rv, u_star, v_star, dt; u_body=vx, v_body=vy)
         apply_vel_derichlet!(u, v, horizontal_velocity)
         p .+= reshape(delta_p, size(p))
         F[:, 1] .+= reshape(delta_Fx, size(F[:, 1]))
