@@ -28,11 +28,11 @@ module simple
     end
 
     function build_schur(B, Bt, C, psolve; thresh::Float64=1e-4)
-        n = size(Bt, 2)                                  
+        n = size(Bt, 2)
         S = zeros(size(B, 1), n)
-        Threads.@threads for j in 1:n
-            z       = psolve(Vector(Bt[:, j]))        
-            S[:, j] = B * z                             
+        for j in 1:n
+            z       = psolve(Vector(Bt[:, j]))
+            S[:, j] = B * z
         end
         S .-= Matrix(C)                               
 

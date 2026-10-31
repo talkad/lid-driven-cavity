@@ -131,7 +131,7 @@ module utils
         ds = fill(cylinder_lagrangian.ds, length(Xk))
         h  = grid.h
 
-        print("Building IB operators for $(length(Xk)) markers, ds=$(maximum(ds)), h=$h\n")
+        # print("Building IB operators for $(length(Xk)) markers, ds=$(maximum(ds)), h=$h\n")
 
         xu, yu = grid.x_u, grid.y_p   # u-faces
         xv, yv = grid.x_p, grid.y_v   # v-faces
